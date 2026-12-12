@@ -11,6 +11,7 @@ import org.hr.domain.common.ConcurrentUpdateException;
 import org.hr.domain.training.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.InvalidDataAccessApiUsageException;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -284,7 +285,9 @@ public class Test8_JpaRepositories extends HrTestSupport {
     @Test
     void completeJpaRepositoryRejectsStaleVersionAndDuplicateCreate() {
         Employee e = employee(newEmployee(Role.EMPLOYEE));
-        assertThrows(IllegalArgumentException.class, () -> employeeJpaRepository.create(e));         // deja persistata
+        InvalidDataAccessApiUsageException dup = assertThrows(InvalidDataAccessApiUsageException.class,
+                () -> employeeJpaRepository.create(e));                                                  // deja persistata
+        assertInstanceOf(IllegalArgumentException.class, dup.getCause());
         flushAndClear();
 
         Employee stale = employeeJpaRepository.read(e.getId()).orElseThrow();

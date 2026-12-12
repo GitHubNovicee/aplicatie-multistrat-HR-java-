@@ -1,5 +1,7 @@
 package org.hr.domain.training;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonValue;
 import lombok.Value;
 
 import java.io.Serializable;
@@ -23,6 +25,7 @@ public class CertificateNumber implements Serializable {
         return new CertificateNumber(courseCode, sessionId, employeeId);
     }
 
+    @JsonCreator
     public static CertificateNumber parse(String text) {
         Matcher m = text == null ? null : FORMAT.matcher(text);
         if (m == null || !m.matches())
@@ -30,6 +33,7 @@ public class CertificateNumber implements Serializable {
         return new CertificateNumber(m.group(1), Long.valueOf(m.group(2)), Long.valueOf(m.group(3)));
     }
 
+    @JsonValue
     @Override
     public String toString() {
         return "CERT-" + courseCode + "-" + sessionId + "-" + employeeId;

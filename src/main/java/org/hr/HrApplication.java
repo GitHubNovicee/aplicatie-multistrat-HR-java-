@@ -7,7 +7,7 @@ import org.springframework.boot.web.servlet.support.SpringBootServletInitializer
 import java.util.logging.Logger;
 
 /**
- * Punct de intrare Spring Boot pentru aplicatia HR (Sprint 3: Persistence Implementation).
+ * Punct de intrare Spring Boot pentru aplicatia HR (Sprint 4: RESTful Services Model Implementation).
  * Configurarea beanurilor de infrastructura se afla in {@link org.hr.config.AppScanConfig}.
  */
 @SpringBootApplication

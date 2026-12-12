@@ -1,5 +1,7 @@
 package org.hr.domain.training;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonRootName;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -11,10 +13,12 @@ import org.hr.domain.organization.Employee;
 
 /** RQ-08: nevoie de training identificata pentru un angajat. */
 @Entity
+@JsonRootName("trainingNeed")
 @Getter @Setter @NoArgsConstructor
 public class TrainingNeed extends BaseEntity {
     @NotNull(message = "Employee is required!")
     @ManyToOne(optional = false)
+    @JsonIgnoreProperties(value = {"manager", "department", "hibernateLazyInitializer", "handler"}, allowSetters = true)
     private Employee employee;
     @NotNull(message = "Competency is required!")
     @ManyToOne(optional = false)

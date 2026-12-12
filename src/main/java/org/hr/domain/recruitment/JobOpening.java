@@ -1,5 +1,7 @@
 package org.hr.domain.recruitment;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonRootName;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -13,10 +15,12 @@ import java.time.LocalDate;
 
 /** RQ-04: anunt de angajare. */
 @Entity
+@JsonRootName("jobOpening")
 @Getter @Setter @NoArgsConstructor
 public class JobOpening extends BaseEntity {
     @NotBlank(message = "Opening reference is required!")
     @Column(name = "opening_reference", nullable = false)
+    @JsonProperty("reference")
     private String reference;
     @NotBlank(message = "Opening title is required!")
     @Size(max = 200)

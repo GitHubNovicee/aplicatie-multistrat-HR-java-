@@ -1,5 +1,7 @@
 package org.hr.domain.common;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.Column;
 import jakarta.persistence.EntityListeners;
 import jakarta.persistence.GeneratedValue;
@@ -25,19 +27,24 @@ import java.util.Objects;
  */
 @MappedSuperclass
 @EntityListeners(AuditEntityListener.class)
+@JsonIgnoreProperties(value = {"hibernateLazyInitializer", "handler"}, ignoreUnknown = true)
 @Getter @Setter
 public abstract class BaseEntity implements Serializable {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @JsonProperty("id")
     private Long id;
 
     @Version
+    @JsonProperty("version")
     private Long version;
 
     @Column(name = "created_at", updatable = false)
+    @JsonProperty(value = "createdAt", access = JsonProperty.Access.READ_ONLY)
     private Instant createdAt;
 
     @Column(name = "updated_at")
+    @JsonProperty(value = "updatedAt", access = JsonProperty.Access.READ_ONLY)
     private Instant updatedAt;
 
     /** Ataseaza o entitate componenta la agregat; id-ul, versiunea si auditul se completeaza la persistare (cascade). */

@@ -1,5 +1,7 @@
 package org.hr.domain.recruitment;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonRootName;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
@@ -12,6 +14,7 @@ import java.time.LocalDate;
 /** RQ-05: candidatura unui candidat la un anunt (una singura data - VR-20). */
 @Entity
 @Table(name = "job_application")
+@JsonRootName("application")
 @Getter @Setter @NoArgsConstructor
 public class Application extends BaseEntity {
     @NotNull(message = "Candidate is required!")
@@ -22,6 +25,7 @@ public class Application extends BaseEntity {
     private JobOpening jobOpening;
     @NotNull(message = "Application date is required!")
     @Column(nullable = false)
+    @JsonProperty("appliedOn")
     private LocalDate appliedOn;
     @NotNull
     @Enumerated(EnumType.STRING)

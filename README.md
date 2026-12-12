@@ -1,6 +1,6 @@
 # Sistem Integrat de Management al Resurselor Umane (HR Multistrat)
 
-Acest proiect reprezintă o aplicație enterprise dezvoltată în Java (utilizând Maven și Spring) și structurată pe baza unei **Arhitecturi Multistrat (Layered Architecture)** și a principiilor **Domain-Driven Design (DDD)**. Versiunea curentă (Sprint 3) păstrează fluxurile de **angajare (recrutare)**, **training** și **vizualizarea angajaților**, iar persistența se face prin **JPA / Hibernate / Spring Data JPA** peste o bază de date H2 in-memory
+Acest proiect reprezintă o aplicație enterprise dezvoltată în Java (utilizând Maven și Spring) și structurată pe baza unei **Arhitecturi Multistrat (Layered Architecture)** și a principiilor **Domain-Driven Design (DDD)**. Versiunea curentă (Sprint 4) păstrează fluxurile de **angajare (recrutare)**, **training** și **vizualizarea angajaților**, persistența prin **JPA / Hibernate / Spring Data JPA** peste H2 in-memory și expune servicii **RESTful** și **REST-RPC** cu mapări declarative Jackson (`@Json*`).
 
 ## Arhitectura Sistemului
 
@@ -47,6 +47,13 @@ Urmărește dezvoltarea abilităților tehnice și profesionale:
 * **Reguli de audit**: `AuditEntityListener` (`@PrePersist`, `@PreUpdate`, `@PreRemove`).
 * **Baza de date**: H2 in-memory, schema generată din entități (`application.properties`). Un exemplu de configurare PostgreSQL se află în `docs/persistence.postgres.example.xml`.
 
+## Servicii RESTful & DTO JSON (Sprint 4)
+
+* **Model DTO (`@Json*`)**: entitățile, Value Objects (`ContactInfo`, `DateRange`, `CertificateNumber`) și view-urile sunt adnotate cu `@JsonRootName`, `@JsonIgnoreProperties`, `@JsonProperty`, `@JsonCreator`/`@JsonValue`, `@JsonManagedReference`/`@JsonBackReference` (pe agregatele `TrainingSession -> Enrollment` și `Interview -> InterviewFeedback`) și `@JsonTypeInfo`/`@JsonSubTypes` (polimorfism `ONSITE`/`ONLINE` pe `TrainingSession`).
+* **Spring RESTful Resource Controllers (`org.hr.rest`)**: controllere `@RestController` + `@RequestMapping` cu repository-uri `@Autowired` pentru resursele de organizare (`/api/departments`, `/api/job-positions`, `/api/employees`), recrutare (`/api/recruitment/*`), training (`/api/training/*`) și conturi/notificări/audit (`/api/accounts`, `/api/notifications`, `/api/audit`).
+* **Spring REST-RPC Workflow Controllers**: expun cazurile de utilizare ale fluxurilor de business (`/api/workflows/organization`, `/api/workflows/recruitment`, `/api/workflows/training`) cu comenzi DTO în `org.hr.rest.dto`.
+* **Mapare erori HTTP**: `RestExceptionHandler` (`@RestControllerAdvice`) traduce excepțiile de domeniu în statusuri REST (`400`, `403`, `404`, `405`, `409`).
+
 ## Structura Directorului
 
 ```text
@@ -61,7 +68,8 @@ multistrat/
     │   │   ├── domain/                     # Entități, Value Objects, Enums, Views, Exceptions
     │   │   ├── services/                   # Servicii de calcul, validare, audit, securitate
     │   │   ├── application/                # Servicii de workflow (orchestrare use-cases)
-    │   │   └── infrastructure/             # Repository-uri JPA și Factories pentru entități
+    │   │   ├── infrastructure/             # Repository-uri JPA și Factories pentru entități
+    │   │   └── rest/                       # Controllere RESTful, REST-RPC, DTO-uri și RestExceptionHandler
     │   └── resources/
     │       └── application.properties      # Proprietăți de configurare ale aplicației
     └── test/
@@ -87,6 +95,8 @@ Proiectul dispune de o suită de teste structurată progresiv (în `src/test/jav
 4. **`Test5_TrainingWorkflowService`**: Planificarea sesiunilor, înscrierea, rezultatele și certificarea
 5. **`Test7_AuditNotificationsAndRepositories`**: Audit, notificări (termene de ofertă), blocare optimistă, arhivarea logică a angajaților
 6. **`Test8_JpaRepositories`**: Mapări JPA (`@Embeddable`, `@Enumerated`, `@Convert`), agregate (cascade, orphanRemoval), moștenire, interogări derivate și `@Query`, repository-ul JPA complet (bonus)
+7. **`Test9_RestResourceControllers`**: Teste de integrare REST cu `RestTemplate` pentru controllerele de resurse, serializare JSON, polimorfism, blocare optimistă (`409`) și reguli de domeniu (`400`, `404`, `405`)
+8. **`Test10_RestWorkflowServices`**: Teste de integrare REST-RPC cap-coadă cu `RestTemplate` pentru fluxurile de organizare, recrutare, training online/certificare, notificări și audit (`403` pe roluri neautorizate)
 
 ## Cerințe și Rulare
 

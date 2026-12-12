@@ -1,5 +1,7 @@
 package org.hr.domain.recruitment;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonRootName;
 import jakarta.persistence.*;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -14,6 +16,7 @@ import org.hr.domain.common.ContactInfo;
 /** RQ-04/RQ-05: candidat (identificat unic prin email). */
 @Entity
 @Table(name = "candidate", uniqueConstraints = @UniqueConstraint(name = "uk_candidate_email", columnNames = "email"))
+@JsonRootName("candidate")
 @Getter @Setter @NoArgsConstructor
 public class Candidate extends BaseEntity {
     @NotBlank(message = "First name is required!")
@@ -27,6 +30,7 @@ public class Candidate extends BaseEntity {
     @NotNull(message = "Contact info is required!")
     @Valid
     @Embedded
+    @JsonProperty("contactInfo")
     private ContactInfo contactInfo;
     private String cvPath;
 }

@@ -1,5 +1,8 @@
 package org.hr.domain.recruitment;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonManagedReference;
+import com.fasterxml.jackson.annotation.JsonRootName;
 import jakarta.persistence.*;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
@@ -22,6 +25,7 @@ import java.util.Set;
  * si feedback-urile (entitati componenta) - invariantul VR-21 este local agregatului.
  */
 @Entity
+@JsonRootName("interview")
 @Getter @Setter @NoArgsConstructor
 public class Interview extends BaseEntity {
     @NotNull(message = "Application is required!")
@@ -37,6 +41,7 @@ public class Interview extends BaseEntity {
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(name = "interview_interviewer", joinColumns = @JoinColumn(name = "interview_id"),
             inverseJoinColumns = @JoinColumn(name = "interviewer_id"))
+    @JsonIgnoreProperties(value = {"manager", "department", "hibernateLazyInitializer", "handler"}, allowSetters = true)
     private Set<Employee> interviewers = new HashSet<>();
     @NotNull
     @Enumerated(EnumType.STRING)
@@ -45,6 +50,7 @@ public class Interview extends BaseEntity {
     @Valid
     @OneToMany(mappedBy = "interview", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     @OrderBy("id ASC")
+    @JsonManagedReference("interview-feedbacks")
     private List<InterviewFeedback> feedbacks = new ArrayList<>();
 
     public InterviewFeedback addFeedback(InterviewFeedback feedback) {

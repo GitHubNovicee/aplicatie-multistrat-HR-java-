@@ -1,5 +1,7 @@
 package org.hr.domain.notification;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonRootName;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -11,6 +13,7 @@ import org.hr.domain.organization.UserAccount;
 
 /** RQ-11: notificare pentru termene, aprobari, interviuri, evaluari. */
 @Entity
+@JsonRootName("notification")
 @Getter @Setter @NoArgsConstructor
 public class Notification extends BaseEntity {
     @NotNull(message = "Recipient is required!")
@@ -27,5 +30,6 @@ public class Notification extends BaseEntity {
     private String referenceType;
     private Long referenceId;
     @Column(name = "is_read", nullable = false)
+    @JsonProperty("read")
     private boolean read = false;
 }

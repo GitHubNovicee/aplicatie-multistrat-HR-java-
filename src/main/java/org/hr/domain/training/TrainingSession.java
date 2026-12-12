@@ -1,5 +1,12 @@
 package org.hr.domain.training;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonManagedReference;
+import com.fasterxml.jackson.annotation.JsonRootName;
+import com.fasterxml.jackson.annotation.JsonSubTypes;
+import com.fasterxml.jackson.annotation.JsonTypeInfo;
+import com.fasterxml.jackson.annotation.JsonTypeName;
 import jakarta.persistence.*;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
@@ -26,6 +33,13 @@ import java.util.Optional;
 @Inheritance(strategy = InheritanceType.SINGLE_TABLE)
 @DiscriminatorColumn(name = "delivery_mode", discriminatorType = DiscriminatorType.STRING, length = 10)
 @DiscriminatorValue("ONSITE")
+@JsonRootName("trainingSession")
+@JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.PROPERTY, property = "deliveryMode", defaultImpl = TrainingSession.class)
+@JsonSubTypes({
+        @JsonSubTypes.Type(value = TrainingSession.class, name = "ONSITE"),
+        @JsonSubTypes.Type(value = OnlineTrainingSession.class, name = "ONLINE")
+})
+@JsonTypeName("ONSITE")
 @Getter @Setter @NoArgsConstructor
 public class TrainingSession extends BaseEntity {
     @NotNull(message = "Course is required!")
@@ -42,6 +56,7 @@ public class TrainingSession extends BaseEntity {
     @Min(value = 1, message = "Capacity must be at least 1!")
     private int capacity;
     @ManyToOne(optional = true)
+    @JsonIgnoreProperties(value = {"manager", "department", "hibernateLazyInitializer", "handler"}, allowSetters = true)
     private Employee coordinator;
     @NotNull
     @Enumerated(EnumType.STRING)
@@ -50,6 +65,7 @@ public class TrainingSession extends BaseEntity {
     @Valid
     @OneToMany(mappedBy = "session", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     @OrderBy("id ASC")
+    @JsonManagedReference("session-enrollments")
     private List<Enrollment> enrollments = new ArrayList<>();
     /** computed field (CR-05) */
     @Transient
@@ -64,6 +80,7 @@ public class TrainingSession extends BaseEntity {
         return enrollments.stream().filter(e -> e.getEmployee().equals(employee)).findFirst();
     }
 
+    @JsonIgnore
     @AssertTrue(message = "Session end must be after its start!")
     public boolean isScheduleValid() {
         return startsAt == null || endsAt == null || endsAt.isAfter(startsAt);
