@@ -1,6 +1,7 @@
 package org.hr.infrastructure;
 
 import org.hr.domain.training.Course;
+import org.hr.domain.training.OnlineTrainingSession;
 import org.hr.domain.training.SessionStatus;
 import org.hr.domain.training.TrainingSession;
 import org.springframework.data.jpa.repository.Query;
@@ -13,6 +14,10 @@ public interface ITrainingSessionEntityRepository extends IEntityRepository<Trai
     List<TrainingSession> findByCourse(Course course);
 
     List<TrainingSession> findByStatusAndStartsAtAfter(SessionStatus status, LocalDateTime after);
+
+    /** Interogare pe subclasa (SINGLE_TABLE, delivery_mode = ONLINE): sesiunile online cu statusul dat. */
+    @Query("select s from OnlineTrainingSession s where s.status = :status order by s.startsAt")
+    List<OnlineTrainingSession> findOnlineByStatus(@Param("status") SessionStatus status);
 
     /** Filtru personalizat: sesiunile in care un angajat este inscris (cu inscrierea activa sau incheiata). */
     @Query("""

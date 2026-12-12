@@ -23,7 +23,7 @@ public interface INotificationService {
 
     /**
      * RQ-11 (DEADLINE): notifica terminele care expira in urmatoarele {@code daysAhead} zile
-     * (obiective ale planurilor ACTIVE si oferte SENT). Nu dubleaza notificarile deja create.
+     * (oferte SENT cu termen de valabilitate apropiat). Nu dubleaza notificarile deja create.
      * @return numarul notificarilor noi
      */
     int generateDeadlineNotifications(int daysAhead);

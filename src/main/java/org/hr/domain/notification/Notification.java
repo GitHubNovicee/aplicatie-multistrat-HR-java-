@@ -23,7 +23,7 @@ public class Notification extends BaseEntity {
     @NotBlank(message = "Message is required!")
     @Column(nullable = false, length = 2000)
     private String message;
-    /** ex. LEAVE_REQUEST */
+    /** ex. OFFER, TRAINING_SESSION */
     private String referenceType;
     private Long referenceId;
     @Column(name = "is_read", nullable = false)

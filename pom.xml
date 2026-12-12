@@ -18,7 +18,7 @@
 
     <properties>
         <packaging-type>jar</packaging-type>
-        <java.version>25</java.version>
+        <java.version>21</java.version>
         <!-- Fix Lombok, maven.compiler.proc  -->
         <maven.compiler.proc>full</maven.compiler.proc>
     </properties>

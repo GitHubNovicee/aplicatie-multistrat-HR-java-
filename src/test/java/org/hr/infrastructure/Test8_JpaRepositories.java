@@ -3,27 +3,16 @@ package org.hr.infrastructure;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.hr.HrTestSupport;
-import org.hr.domain.common.CaseNumber;
-import org.hr.domain.development.DevelopmentPlan;
-import org.hr.domain.development.Objective;
-import org.hr.domain.development.ObjectiveStatus;
-import org.hr.domain.leave.LeaveRequest;
-import org.hr.domain.leave.LeaveStatus;
-import org.hr.domain.leave.LeaveType;
+import org.hr.application.ITrainingWorkflowService;
 import org.hr.domain.organization.Employee;
 import org.hr.domain.organization.Role;
 import org.hr.domain.organization.UserAccount;
-import org.hr.domain.relations.CaseAction;
-import org.hr.domain.relations.CaseStatus;
-import org.hr.domain.relations.CaseType;
-import org.hr.domain.relations.EmployeeCase;
-import org.hr.domain.training.Course;
-import org.hr.domain.training.Enrollment;
-import org.hr.domain.training.TrainingSession;
+import org.hr.domain.common.ConcurrentUpdateException;
+import org.hr.domain.training.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
-import java.time.LocalDate;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
@@ -38,15 +27,11 @@ import static org.junit.jupiter.api.Assertions.*;
 public class Test8_JpaRepositories extends HrTestSupport {
     @PersistenceContext private EntityManager em;
 
-    @Autowired private IEmployeeCaseEntityRepository caseRepository;
-    @Autowired private IEmployeeCaseEntityFactory caseFactory;
-    @Autowired private IDevelopmentPlanEntityRepository planRepository;
-    @Autowired private IDevelopmentPlanEntityFactory planFactory;
     @Autowired private ITrainingSessionEntityRepository sessionRepository;
     @Autowired private ITrainingEntityFactory trainingFactory;
     @Autowired private ICourseEntityRepository courseRepository;
-    @Autowired private ILeaveRequestEntityRepository leaveRequestRepository;
-    @Autowired private ILeaveEntityFactory leaveFactory;
+    @Autowired private IEmployeeJpaRepository employeeJpaRepository;      // (bonus) repository JPA complet
+    @Autowired private ITrainingWorkflowService trainingWorkflow;
 
     /** Sincronizeaza cu baza de date si goleste contextul de persistenta: urmatoarele citiri vin din DB. */
     private void flushAndClear() {
@@ -100,66 +85,103 @@ public class Test8_JpaRepositories extends HrTestSupport {
     }
 
     @Test
-    void caseNumberValueObjectIsStoredWithConverter() {
-        Employee submitter = employee(newEmployee(Role.EMPLOYEE));
-        EmployeeCase c = caseRepository.add(caseFactory.buildEmployeeCase(CaseType.REQUEST, submitter, "Subject", "Details"));
-        CaseNumber number = c.getCaseNumber();
+    void certificateNumberValueObjectIsStoredWithConverter() {
+        Long trainer = idOf(IHrSampleDataFactory.TRAINER_USERNAME);
+        Long participant = newEmployee(Role.EMPLOYEE);
+        Long sessionId = trainingWorkflow.planSession(trainer,
+                courseRepository.findByCode(IHrSampleDataFactory.SAMPLE_COURSE_CODE).orElseThrow().getId(),
+                LocalDateTime.now().plusDays(7), LocalDateTime.now().plusDays(8), "Room 2", "Trainer", 5);
+        trainingWorkflow.enrollEmployee(participant, sessionId, participant);
+        trainingWorkflow.startSession(trainer, sessionId);
+        trainingWorkflow.recordResult(trainer, sessionId, participant, true, new BigDecimal("95"), true);
         flushAndClear();
 
-        EmployeeCase loaded = caseRepository.findByCaseNumber(number).orElseThrow();
-        assertEquals(c.getId(), loaded.getId());
-        assertEquals(number, loaded.getCaseNumber());
-        assertEquals(CaseStatus.OPEN, loaded.getStatus());                  // @Enumerated(STRING)
-        assertEquals(number.toString(), em.createNativeQuery("select case_number from employee_case where id = :id")
-                .setParameter("id", c.getId()).getSingleResult());
+        Enrollment enrollment = sessionRepository.requireById(sessionId).getEnrollments().get(0);
+        CertificateNumber number = enrollment.getCertificateNumber();                  // @Convert -> Value Object
+        assertEquals(CertificateNumber.of(IHrSampleDataFactory.SAMPLE_COURSE_CODE, sessionId, participant), number);
+        assertEquals(EnrollmentStatus.ATTENDED, enrollment.getStatus());               // @Enumerated(STRING)
+        assertEquals(number.toString(), em.createNativeQuery(
+                        "select certificate_number from enrollment where id = :id")
+                .setParameter("id", enrollment.getId()).getSingleResult());
     }
 
     // ------------------------------------------------------------------ agregate
 
     @Test
     void rootEntityCascadesToComponentEntitiesAndRemovesOrphans() {
-        Employee owner = employee(newEmployee(Role.EMPLOYEE));
-        DevelopmentPlan plan = planFactory.buildDevelopmentPlan(owner, "Plan", null,
-                LocalDate.now(), LocalDate.now().plusMonths(3));
-        plan.addObjective(planFactory.buildObjective("Obj 1", null, null, LocalDate.now().plusDays(10)));
-        plan.addObjective(planFactory.buildObjective("Obj 2", null, null, LocalDate.now().plusDays(20)));
-        planRepository.add(plan);                                            // cascade = ALL: obiectivele se salveaza cu planul
+        Employee a = employee(newEmployee(Role.EMPLOYEE));
+        Employee b = employee(newEmployee(Role.EMPLOYEE));
+        Course course = courseRepository.findByCode(IHrSampleDataFactory.SAMPLE_COURSE_CODE).orElseThrow();
+        TrainingSession session = trainingFactory.buildTrainingSession(course, LocalDateTime.now().plusDays(5),
+                LocalDateTime.now().plusDays(6), "Room 3", "Trainer", 5, null);
+        session.addEnrollment(trainingFactory.buildEnrollment(a));
+        session.addEnrollment(trainingFactory.buildEnrollment(b));
+        sessionRepository.add(session);                                      // cascade = ALL: inscrierile se salveaza cu sesiunea
         flushAndClear();
 
-        DevelopmentPlan loaded = planRepository.requireById(plan.getId());
-        assertEquals(2, loaded.getObjectives().size());
-        Objective first = loaded.getObjectives().get(0);
+        TrainingSession loaded = sessionRepository.requireById(session.getId());
+        assertEquals(2, loaded.getEnrollments().size());
+        Enrollment first = loaded.getEnrollments().get(0);
         assertNotNull(first.getId());
-        assertSame(loaded, first.getPlan());                                 // mappedBy = "plan"
-        assertEquals(ObjectiveStatus.NOT_STARTED, first.getStatus());
-        assertEquals(LocalDate.now(), loaded.getPeriod().getStartDate());   // @Embedded DateRange
+        assertSame(loaded, first.getSession());                              // mappedBy = "session"
+        assertEquals(EnrollmentStatus.ENROLLED, first.getStatus());
 
-        loaded.removeObjective(first);                                       // orphanRemoval = true
-        planRepository.add(loaded);
+        loaded.getEnrollments().remove(first);                               // orphanRemoval = true
+        sessionRepository.add(loaded);
         flushAndClear();
 
-        assertEquals(1, planRepository.requireById(plan.getId()).getObjectives().size());
-        assertEquals(1L, em.createQuery("select count(o) from Objective o where o.plan.id = :id", Long.class)
-                .setParameter("id", plan.getId()).getSingleResult());
+        assertEquals(1, sessionRepository.requireById(session.getId()).getEnrollments().size());
+        assertEquals(1L, em.createQuery("select count(e) from Enrollment e where e.session.id = :id", Long.class)
+                .setParameter("id", session.getId()).getSingleResult());
     }
 
     @Test
     void deletingTheRootDeletesTheWholeAggregate() {
-        Employee reporter = employee(newEmployee(Role.EMPLOYEE));
-        EmployeeCase c = caseFactory.buildEmployeeCase(CaseType.COMPLAINT, reporter, "Aggregate", null);
-        c.addAction(caseFactory.buildCaseAction(reporter, "first"));
-        c.addAction(caseFactory.buildCaseAction(reporter, "second"));
-        caseRepository.add(c);
+        Employee participant = employee(newEmployee(Role.EMPLOYEE));
+        Course course = courseRepository.findByCode(IHrSampleDataFactory.SAMPLE_COURSE_CODE).orElseThrow();
+        TrainingSession session = trainingFactory.buildTrainingSession(course, LocalDateTime.now().plusDays(5),
+                LocalDateTime.now().plusDays(6), "Room 4", "Trainer", 5, null);
+        session.addEnrollment(trainingFactory.buildEnrollment(participant));
+        sessionRepository.add(session);
         flushAndClear();
 
-        EmployeeCase loaded = caseRepository.requireById(c.getId());
-        assertEquals(List.of("first", "second"), loaded.getActions().stream().map(CaseAction::getDescription).toList());
-
-        assertTrue(caseRepository.remove(loaded));
+        TrainingSession loaded = sessionRepository.requireById(session.getId());
+        assertTrue(sessionRepository.remove(loaded));
         flushAndClear();
-        assertNull(caseRepository.getById(c.getId()));
-        assertEquals(0L, em.createQuery("select count(a) from CaseAction a where a.employeeCase.id = :id", Long.class)
-                .setParameter("id", c.getId()).getSingleResult());
+        assertNull(sessionRepository.getById(session.getId()));
+        assertEquals(0L, em.createQuery("select count(e) from Enrollment e where e.session.id = :id", Long.class)
+                .setParameter("id", session.getId()).getSingleResult());
+    }
+
+    // ------------------------------------------------------------------ mostenire (@Inheritance)
+
+    @Test
+    void onlineSessionIsStoredInTheSameTableWithADiscriminator() {
+        Long trainer = idOf(IHrSampleDataFactory.TRAINER_USERNAME);
+        Long courseId = courseRepository.findByCode(IHrSampleDataFactory.SAMPLE_COURSE_CODE).orElseThrow().getId();
+        Long onlineId = trainingWorkflow.planOnlineSession(trainer, courseId, LocalDateTime.now().plusDays(3),
+                LocalDateTime.now().plusDays(4), "Zoom", "https://zoom.example/j/123", "Trainer", 10);
+        Long onsiteId = trainingWorkflow.planSession(trainer, courseId, LocalDateTime.now().plusDays(3),
+                LocalDateTime.now().plusDays(4), "Room 5", "Trainer", 10);
+        flushAndClear();
+
+        TrainingSession online = sessionRepository.requireById(onlineId);
+        assertInstanceOf(OnlineTrainingSession.class, online);                      // polimorfism la incarcare
+        assertEquals("Zoom", ((OnlineTrainingSession) online).getPlatform());
+        assertFalse(sessionRepository.requireById(onsiteId) instanceof OnlineTrainingSession);
+
+        assertEquals("ONLINE", em.createNativeQuery("select delivery_mode from training_session where id = :id")
+                .setParameter("id", onlineId).getSingleResult());
+        assertEquals("ONSITE", em.createNativeQuery("select delivery_mode from training_session where id = :id")
+                .setParameter("id", onsiteId).getSingleResult());
+
+        List<OnlineTrainingSession> onlineOnly = sessionRepository.findOnlineByStatus(SessionStatus.PLANNED);
+        assertTrue(onlineOnly.stream().anyMatch(s -> s.getId().equals(onlineId)));
+        assertTrue(onlineOnly.stream().noneMatch(s -> s.getId().equals(onsiteId)));
+        // enrollment-urile functioneaza identic pe subclasa (agregat mostenit)
+        Long participant = newEmployee(Role.EMPLOYEE);
+        trainingWorkflow.enrollEmployee(participant, onlineId, participant);
+        assertEquals(9, trainingWorkflow.getSessionSummary(onlineId).getAvailableSeats());
     }
 
     // ------------------------------------------------------------------ operatii personalizate (Spring Data)
@@ -198,22 +220,7 @@ public class Test8_JpaRepositories extends HrTestSupport {
                 .allMatch(a -> a.hasRole(Role.HR_RECRUITER) && a.isEnabled()));
     }
 
-    @Test
-    void overlappingLeaveRequestsQueryUsesEmbeddedDateRange() {
-        Employee e = employee(newEmployee(Role.EMPLOYEE));
-        LocalDate start = nextWorkWeekStart();
-        LeaveRequest request = leaveRequestRepository.add(
-                leaveFactory.buildLeaveRequest(e, LeaveType.ANNUAL, start, start.plusDays(4), "holiday"));
-        flushAndClear();
 
-        Set<LeaveStatus> active = Set.of(LeaveStatus.PENDING, LeaveStatus.APPROVED);
-        assertEquals(List.of(request.getId()), leaveRequestRepository
-                .findOverlapping(employee(e.getId()), active, start.plusDays(2), start.plusDays(8))
-                .stream().map(LeaveRequest::getId).toList());
-        assertTrue(leaveRequestRepository.findOverlapping(employee(e.getId()), active,
-                start.plusDays(5), start.plusDays(9)).isEmpty());
-        assertEquals(1, leaveRequestRepository.findByEmployeeAndStatus(employee(e.getId()), LeaveStatus.PENDING).size());
-    }
 
     @Test
     void trainingSessionAggregateAndParticipantQuery() {
@@ -247,5 +254,42 @@ public class Test8_JpaRepositories extends HrTestSupport {
         assertEquals(employeeRepository.size(), employeeRepository.toCollection().size());
         assertEquals(employeeRepository.findAll().size(), employeeRepository.find(x -> true).size());
         assertTrue(employeeRepository.findFirst(x -> x.getEmployeeCode() != null).isPresent());
+    }
+
+    // ------------------------------------------------------------------ (bonus) repository JPA complet
+
+    @Test
+    void completeJpaRepositoryProvidesCrudAndEmployeeViews() {
+        Long id = newEmployee(Role.EMPLOYEE);
+        flushAndClear();
+
+        Employee loaded = employeeJpaRepository.read(id).orElseThrow();                  // find
+        assertEquals(id, loaded.getId());
+        assertTrue(employeeJpaRepository.readAll().stream().anyMatch(e -> e.getId().equals(id)));
+        assertEquals(employeeRepository.count(), employeeJpaRepository.count());
+
+        loaded.setLastName("Updated");
+        Employee updated = employeeJpaRepository.update(loaded);                         // merge + flush
+        assertEquals("Updated", updated.getLastName());
+
+        assertTrue(employeeJpaRepository.findAllWithDetails().stream().anyMatch(e -> e.getId().equals(id)));
+        assertTrue(employeeJpaRepository.findActiveByDepartment(engineering().getId()).stream()
+                .anyMatch(e -> e.getId().equals(id)));
+        assertTrue(employeeJpaRepository.findActiveByDepartment(-1L).isEmpty());
+
+        assertThrows(UnsupportedOperationException.class, () -> employeeJpaRepository.delete(id));   // VR-28
+        assertTrue(employeeJpaRepository.read(-1L).isEmpty());
+    }
+
+    @Test
+    void completeJpaRepositoryRejectsStaleVersionAndDuplicateCreate() {
+        Employee e = employee(newEmployee(Role.EMPLOYEE));
+        assertThrows(IllegalArgumentException.class, () -> employeeJpaRepository.create(e));         // deja persistata
+        flushAndClear();
+
+        Employee stale = employeeJpaRepository.read(e.getId()).orElseThrow();
+        em.detach(stale);
+        stale.setVersion(stale.getVersion() - 1);                                                    // versiune invechita
+        assertThrows(ConcurrentUpdateException.class, () -> employeeJpaRepository.update(stale));
     }
 }

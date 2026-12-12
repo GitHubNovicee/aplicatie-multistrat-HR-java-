@@ -41,7 +41,22 @@ public class TrainingEntityFactoryBase implements ITrainingEntityFactory {
     @Override
     public TrainingSession buildTrainingSession(Course course, LocalDateTime startsAt, LocalDateTime endsAt,
                                                 String location, String trainer, int capacity, Employee coordinator) {
-        TrainingSession session = new TrainingSession();
+        return fill(new TrainingSession(), course, startsAt, endsAt, location, trainer, capacity, coordinator);
+    }
+
+    @Override
+    public OnlineTrainingSession buildOnlineTrainingSession(Course course, LocalDateTime startsAt, LocalDateTime endsAt,
+                                                            String platform, String meetingUrl, String trainer,
+                                                            int capacity, Employee coordinator) {
+        OnlineTrainingSession session = fill(new OnlineTrainingSession(), course, startsAt, endsAt,
+                "Online", trainer, capacity, coordinator);
+        session.setPlatform(platform);
+        session.setMeetingUrl(meetingUrl);
+        return session;
+    }
+
+    private <S extends TrainingSession> S fill(S session, Course course, LocalDateTime startsAt, LocalDateTime endsAt,
+                                               String location, String trainer, int capacity, Employee coordinator) {
         session.setCourse(course);
         session.setStartsAt(startsAt);
         session.setEndsAt(endsAt);

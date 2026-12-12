@@ -32,6 +32,9 @@ public class Enrollment extends BaseEntity {
     @Column(precision = 5, scale = 2)
     private BigDecimal resultScore;
     private boolean certified;
-    private String certificateNumber;
+    /** Value Object stocat ca text prin {@link CertificateNumberConverter} (@Convert). */
+    @Convert(converter = CertificateNumberConverter.class)
+    @Column(name = "certificate_number", length = 100)
+    private CertificateNumber certificateNumber;
     private LocalDate certifiedOn;
 }

@@ -67,7 +67,9 @@ public class Test5_TrainingWorkflowService extends HrTestSupport {
         assertEquals(EnrollmentStatus.ATTENDED, result.getStatus());
         assertEquals(new BigDecimal("90.5"), result.getResultScore());
         assertTrue(result.isCertified());
-        assertTrue(result.getCertificateNumber().startsWith("CERT-TW-"));
+        assertTrue(result.getCertificateNumber().toString().startsWith("CERT-TW-"));
+        assertEquals(sessionId, result.getCertificateNumber().getSessionId());
+        assertEquals(e1, result.getCertificateNumber().getEmployeeId());
         assertNotNull(result.getCertifiedOn());
         assertEquals(1, workflow.getSessionSummary(sessionId).getAvailableSeats());  // ATTENDED ocupa locul, e2 a anulat
     }

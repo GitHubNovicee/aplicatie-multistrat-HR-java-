@@ -1,7 +1,7 @@
 package org.hr.infrastructure;
 
 import org.hr.HrTestSupport;
-import org.hr.application.IDevelopmentWorkflowService;
+import org.hr.application.IRecruitmentWorkflowService;
 import org.hr.domain.common.ConcurrentUpdateException;
 import org.hr.domain.common.EntityNotFoundException;
 import org.hr.domain.common.HrAuditView;
@@ -14,8 +14,11 @@ import org.hr.services.INotificationService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -23,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.*;
 public class Test7_AuditNotificationsAndRepositories extends HrTestSupport {
     @Autowired private IHrAuditingService auditingService;
     @Autowired private INotificationService notificationService;
-    @Autowired private IDevelopmentWorkflowService development;
+    @Autowired private IRecruitmentWorkflowService recruitment;
 
     @Test
     void workflowOperationsAreAudited() {
@@ -42,15 +45,22 @@ public class Test7_AuditNotificationsAndRepositories extends HrTestSupport {
     @Test
     void deadlineNotificationsAreGeneratedOnceAndCanBeMarkedRead() {
         Long manager = idOf(IHrSampleDataFactory.MANAGER_USERNAME);
-        Long emp = newEmployee(Role.EMPLOYEE);
-        Long planId = development.createDevelopmentPlan(manager, emp, "Deadlines", null,
-                LocalDate.now(), LocalDate.now().plusMonths(1));
-        development.addObjective(manager, planId, "Soon", null, null, LocalDate.now().plusDays(3));
-        development.activatePlan(manager, planId);
+        Long recruiter = idOf(IHrSampleDataFactory.RECRUITER_USERNAME);
+        Long interviewer = idOf(IHrSampleDataFactory.INTERVIEWER_USERNAME);
+        Long requestId = recruitment.createAndSubmitRecruitmentRequest(manager, engineering().getId(),
+                softwareEngineer().getId(), 1, "deadlines");
+        recruitment.decideRecruitmentRequest(adminId(), requestId, true);
+        Long openingId = recruitment.publishJobOpening(recruiter, requestId, "Dev", "d", LocalDate.now().plusDays(20));
+        Long applicationId = recruitment.registerApplication(recruiter, openingId, "Dead", "Line",
+                "deadline" + System.nanoTime() + "@mail.example", null, null);
+        recruitment.screenApplication(recruiter, applicationId, true);
+        recruitment.scheduleInterview(recruiter, applicationId, LocalDateTime.now().plusDays(2), "room", Set.of(interviewer));
+        Long offerId = recruitment.issueOffer(recruiter, applicationId, BigDecimal.TEN,
+                LocalDate.now().plusDays(30), LocalDate.now().plusDays(3));   // oferta SENT, valabila 3 zile
 
         assertTrue(notificationService.generateDeadlineNotifications(7) >= 1);
-        List<Notification> mine = notificationService.getNotificationsOf(emp).stream()
-                .filter(n -> n.getType() == NotificationType.DEADLINE).toList();
+        List<Notification> mine = notificationService.getNotificationsOf(recruiter).stream()
+                .filter(n -> n.getType() == NotificationType.DEADLINE && offerId.equals(n.getReferenceId())).toList();
         assertEquals(1, mine.size());
         assertEquals(0, notificationService.generateDeadlineNotifications(7));           // fara dubluri
 

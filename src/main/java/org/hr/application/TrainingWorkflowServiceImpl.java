@@ -93,6 +93,18 @@ public class TrainingWorkflowServiceImpl implements ITrainingWorkflowService {
     }
 
     @Override
+    public Long planOnlineSession(Long coordinatorId, Long courseId, LocalDateTime startsAt, LocalDateTime endsAt,
+                                  String platform, String meetingUrl, String trainer, int capacity) {
+        requireCoordinator(coordinatorId);
+        TrainingSession session = factory.buildOnlineTrainingSession(courseRepository.requireById(courseId), startsAt,
+                endsAt, platform, meetingUrl, trainer, capacity, employeeRepository.requireById(coordinatorId));
+        validator.validateSession(session);
+        sessionRepository.add(session);
+        auditingService.audit("TrainingSession", session.getId(), AuditOperation.CREATED, "online, capacity " + capacity);
+        return session.getId();
+    }
+
+    @Override
     public Long enrollEmployee(Long actorId, Long sessionId, Long employeeId) {
         if (!actorId.equals(employeeId))
             requireCoordinator(actorId);
@@ -164,7 +176,7 @@ public class TrainingWorkflowServiceImpl implements ITrainingWorkflowService {
         enrollment.setResultScore(attended ? score : null);
         if (certified) {
             enrollment.setCertified(true);
-            enrollment.setCertificateNumber(String.format("CERT-%s-%d-%d",
+            enrollment.setCertificateNumber(CertificateNumber.of(
                     session.getCourse().getCode(), session.getId(), employee.getId()));
             enrollment.setCertifiedOn(LocalDate.now(clock));
         }

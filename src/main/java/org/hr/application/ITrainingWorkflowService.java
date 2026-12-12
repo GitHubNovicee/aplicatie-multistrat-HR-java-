@@ -20,6 +20,10 @@ public interface ITrainingWorkflowService {
     Long planSession(Long coordinatorId, Long courseId, LocalDateTime startsAt, LocalDateTime endsAt,
                      String location, String trainer, int capacity);
 
+    /** UC-20 (varianta online): sesiune PLANNED sustinuta pe o platforma (OnlineTrainingSession). */
+    Long planOnlineSession(Long coordinatorId, Long courseId, LocalDateTime startsAt, LocalDateTime endsAt,
+                           String platform, String meetingUrl, String trainer, int capacity);
+
     /** UC-21: inscriere ENROLLED (angajatul pe sine sau coordonatorul); VR-23, CR-05. */
     Long enrollEmployee(Long actorId, Long sessionId, Long employeeId);
 

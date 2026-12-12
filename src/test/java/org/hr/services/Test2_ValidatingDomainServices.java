@@ -3,13 +3,8 @@ package org.hr.services;
 import org.hr.HrTestSupport;
 import org.hr.domain.common.BusinessValidationException;
 import org.hr.domain.common.DateRange;
-import org.hr.domain.development.DevelopmentPlan;
-import org.hr.domain.leave.LeaveRequest;
-import org.hr.domain.leave.LeaveType;
 import org.hr.domain.organization.Employee;
 import org.hr.domain.recruitment.*;
-import org.hr.domain.relations.CaseType;
-import org.hr.domain.relations.EmployeeCase;
 import org.hr.domain.training.Course;
 import org.hr.domain.training.TrainingSession;
 import org.hr.infrastructure.*;
@@ -29,16 +24,10 @@ import static org.junit.jupiter.api.Assertions.*;
 public class Test2_ValidatingDomainServices extends HrTestSupport {
     @Autowired private IEmployeeValidatingService employeeValidator;
     @Autowired private IRecruitmentValidatingService recruitmentValidator;
-    @Autowired private ILeaveValidatingService leaveValidator;
     @Autowired private ITrainingValidatingService trainingValidator;
-    @Autowired private IEmployeeCaseValidatingService caseValidator;
-    @Autowired private IDevelopmentPlanValidatingService planValidator;
     @Autowired private IEmployeeEntityFactory employeeFactory;
     @Autowired private IRecruitmentEntityFactory recruitmentFactory;
-    @Autowired private ILeaveEntityFactory leaveFactory;
     @Autowired private ITrainingEntityFactory trainingFactory;
-    @Autowired private IEmployeeCaseEntityFactory caseFactory;
-    @Autowired private IDevelopmentPlanEntityFactory planFactory;
 
     @Test
     void beanValidation_emptyEmployeeReportsAllMandatoryFields() {
@@ -87,14 +76,7 @@ public class Test2_ValidatingDomainServices extends HrTestSupport {
         assertDoesNotThrow(() -> employeeValidator.validateEmployeeIsActive(archived));
     }
 
-    @Test
-    void leaveRequest_invalidPeriodIsReportedByValueObject() {
-        Employee e = employee(idOf("engineer1"));
-        LeaveRequest r = leaveFactory.buildLeaveRequest(e, LeaveType.SICK,
-                LocalDate.of(2027, 5, 10), LocalDate.of(2027, 5, 3), "reversed");
-        Set<String> violations = leaveValidator.validate(r);
-        assertTrue(violations.stream().anyMatch(v -> v.startsWith("period")), violations.toString());
-    }
+
 
     @Test
     void vr21_feedbackOnlyFromListedInterviewersAndOnlyOnce() {
@@ -147,30 +129,6 @@ public class Test2_ValidatingDomainServices extends HrTestSupport {
 
         session.setStatus(org.hr.domain.training.SessionStatus.CANCELLED);
         assertThrows(BusinessValidationException.class, () -> trainingValidator.validateEnrollment(session, second));
-    }
-
-    @Test
-    void vr30_caseCanBeResolvedOnlyByAssignedResponsibleWithResolution() {
-        Employee submitter = employee(idOf("engineer1"));
-        Employee emRel = employee(idOf(IHrSampleDataFactory.EMP_REL_USERNAME));
-        EmployeeCase c = caseFactory.buildEmployeeCase(CaseType.COMPLAINT, submitter, "subject", "details");
-        c.setStatus(org.hr.domain.relations.CaseStatus.IN_PROGRESS);
-
-        assertThrows(BusinessValidationException.class, () -> caseValidator.validateResolution(c, emRel, "done")); // nu e asignat
-        c.setAssignedTo(emRel);
-        assertThrows(BusinessValidationException.class, () -> caseValidator.validateResolution(c, emRel, " "));   // fara resolution
-        assertDoesNotThrow(() -> caseValidator.validateResolution(c, emRel, "done"));
-        assertThrows(BusinessValidationException.class,
-                () -> caseValidator.validateResolution(c, employee(idOf("engineer2")), "done"));                   // alt angajat
-    }
-
-    @Test
-    void vr29_planAggregateValidatesItsObjectives() {
-        Employee e = employee(idOf("engineer1"));
-        DevelopmentPlan plan = planFactory.buildDevelopmentPlan(e, "Plan", null, LocalDate.now(), LocalDate.now().plusMonths(2));
-        plan.addObjective(planFactory.buildObjective("", null, null, LocalDate.now().plusDays(5)));   // titlu gol
-        BusinessValidationException ex = assertThrows(BusinessValidationException.class, () -> planValidator.validatePlan(plan));
-        assertTrue(ex.getViolations().stream().anyMatch(v -> v.contains("title")), ex.getMessage());
     }
 
     @Test

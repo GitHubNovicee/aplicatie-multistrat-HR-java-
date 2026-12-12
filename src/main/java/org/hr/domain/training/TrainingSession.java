@@ -19,8 +19,13 @@ import java.util.Optional;
 /**
  * Radacina agregatului TrainingSession (RQ-07): sesiune cu capacitate si inscrieri
  * (entitati componenta). Invariantii VR-23 / CR-05 sunt locali agregatului.
+ * Sprint 3: ierarhie JPA cu o singura tabela (@Inheritance SINGLE_TABLE): sesiunile clasice sunt ONSITE,
+ * iar {@link OnlineTrainingSession} adauga platforma si link-ul de conectare (ONLINE).
  */
 @Entity
+@Inheritance(strategy = InheritanceType.SINGLE_TABLE)
+@DiscriminatorColumn(name = "delivery_mode", discriminatorType = DiscriminatorType.STRING, length = 10)
+@DiscriminatorValue("ONSITE")
 @Getter @Setter @NoArgsConstructor
 public class TrainingSession extends BaseEntity {
     @NotNull(message = "Course is required!")

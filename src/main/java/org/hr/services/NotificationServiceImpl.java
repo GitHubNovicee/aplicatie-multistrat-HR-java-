@@ -1,7 +1,5 @@
 package org.hr.services;
 
-import org.hr.domain.development.ObjectiveStatus;
-import org.hr.domain.development.PlanStatus;
 import org.hr.domain.notification.Notification;
 import org.hr.domain.notification.NotificationType;
 import org.hr.domain.organization.Employee;
@@ -22,18 +20,15 @@ import java.util.List;
 public class NotificationServiceImpl implements INotificationService {
     private final INotificationEntityRepository notificationRepository;
     private final IUserAccountEntityRepository accountRepository;
-    private final IDevelopmentPlanEntityRepository planRepository;
     private final IOfferEntityRepository offerRepository;
     private final Clock clock;
 
     public NotificationServiceImpl(INotificationEntityRepository notificationRepository,
                                    IUserAccountEntityRepository accountRepository,
-                                   IDevelopmentPlanEntityRepository planRepository,
                                    IOfferEntityRepository offerRepository,
                                    Clock clock) {
         this.notificationRepository = notificationRepository;
         this.accountRepository = accountRepository;
-        this.planRepository = planRepository;
         this.offerRepository = offerRepository;
         this.clock = clock;
     }
@@ -93,27 +88,6 @@ public class NotificationServiceImpl implements INotificationService {
         LocalDate today = LocalDate.now(clock);
         LocalDate limit = today.plusDays(daysAhead);
         int created = 0;
-
-        // obiective ale planurilor ACTIVE, nefinalizate, cu termenul in fereastra
-        for (var plan : planRepository.find(p -> p.getStatus() == PlanStatus.ACTIVE)) {
-            for (var objective : plan.getObjectives()) {
-                boolean open = objective.getStatus() == ObjectiveStatus.NOT_STARTED
-                        || objective.getStatus() == ObjectiveStatus.IN_PROGRESS;
-                boolean inWindow = !objective.getDueDate().isBefore(today) && !objective.getDueDate().isAfter(limit);
-                if (!open || !inWindow)
-                    continue;
-                UserAccount account = accountRepository
-                        .findFirst(a -> a.getEmployee().equals(plan.getEmployee()) && a.isEnabled()).orElse(null);
-                // obiectivele sunt entitati componenta (id local planului): tipul referintei include id-ul planului
-                String referenceType = "OBJECTIVE_OF_PLAN_" + plan.getId();
-                if (account == null || alreadyNotified(account, referenceType, objective.getId()))
-                    continue;
-                create(account, NotificationType.DEADLINE,
-                        "Objective '" + objective.getTitle() + "' is due on " + objective.getDueDate(),
-                        referenceType, objective.getId());
-                created++;
-            }
-        }
 
         // oferte SENT care expira in fereastra -> recrutori
         for (var offer : offerRepository.find(o -> o.getStatus() == OfferStatus.SENT

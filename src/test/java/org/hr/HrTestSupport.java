@@ -10,7 +10,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -62,13 +61,5 @@ public abstract class HrTestSupport {
                 idOf(IHrSampleDataFactory.MANAGER_USERNAME));
         organizationWorkflow.createUserAccount(adminId(), id, unique, "{hash}", Set.of(roles));
         return id;
-    }
-
-    /** Prima zi de luni (peste &gt;= 10 zile) a carei saptamana lucratoare (L-V) este in acelasi an calendaristic. */
-    protected LocalDate nextWorkWeekStart() {
-        LocalDate d = LocalDate.now().plusDays(10);
-        while (d.getDayOfWeek() != DayOfWeek.MONDAY || d.getYear() != d.plusDays(4).getYear())
-            d = d.plusDays(1);
-        return d;
     }
 }

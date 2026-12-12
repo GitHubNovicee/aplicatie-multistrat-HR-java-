@@ -16,6 +16,11 @@ public interface ITrainingEntityFactory {
     TrainingSession buildTrainingSession(Course course, LocalDateTime startsAt, LocalDateTime endsAt,
                                          String location, String trainer, int capacity, Employee coordinator);
 
+    /** Sesiune online PLANNED (ierarhie JPA: OnlineTrainingSession extinde TrainingSession). */
+    OnlineTrainingSession buildOnlineTrainingSession(Course course, LocalDateTime startsAt, LocalDateTime endsAt,
+                                                     String platform, String meetingUrl, String trainer,
+                                                     int capacity, Employee coordinator);
+
     /** Componenta (id local atribuit de TrainingSession.addEnrollment). */
     Enrollment buildEnrollment(Employee employee);
 

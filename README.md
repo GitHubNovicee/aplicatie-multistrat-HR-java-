@@ -1,6 +1,6 @@
 # Sistem Integrat de Management al Resurselor Umane (HR Multistrat)
 
-Acest proiect reprezintă o aplicație enterprise dezvoltată în Java (utilizând Maven și Spring) și structurată pe baza unei **Arhitecturi Multistrat (Layered Architecture)** și a principiilor **Domain-Driven Design (DDD)**. Sistemul acoperă întregul ciclu de viață al resurselor umane dintr-o organizație: de la recrutare și structură organizațională, până la gestiunea concediilor, formare profesională, evaluarea performanței și relațiile de muncă
+Acest proiect reprezintă o aplicație enterprise dezvoltată în Java (utilizând Maven și Spring) și structurată pe baza unei **Arhitecturi Multistrat (Layered Architecture)** și a principiilor **Domain-Driven Design (DDD)**. Versiunea curentă (Sprint 3) păstrează fluxurile de **angajare (recrutare)**, **training** și **vizualizarea angajaților**, iar persistența se face prin **JPA / Hibernate / Spring Data JPA** peste o bază de date H2 in-memory
 
 ## Arhitectura Sistemului
 
@@ -9,12 +9,12 @@ Aplicația este organizată în pachetul de bază `org.hr` și separă strict re
 1. **Stratul de Domeniu (`org.hr.domain`)**: Conține entitățile de business, obiectele de tip valoare (Value Objects), enumerările de stare, excepțiile specifice domeniului și proiecțiile (Views)
 2. **Stratul de Servicii de Domeniu (`org.hr.services`)**: Încapsulează logica pură de business, împărțită riguros în servicii de calcul (`*ComputingService`), servicii de validare (`*ValidatingService`) și servicii transversale (audit, notificări, controlul accesului, calendarul sărbătorilor legale din România)
 3. **Stratul de Aplicație (`org.hr.application`)**: Orchestrează fluxurile de lucru complexe (Workflows) prin coordonarea repozitoriilor, fabricilor de entități și serviciilor de domeniu
-4. **Stratul de Infrastructură (`org.hr.infrastructure`)**: Oferă suportul tehnic pentru persistența datelor (implementări de tip `InMemoryEntityRepositoryBase`), crearea instanțelor prin șablonul Factory (`*EntityFactoryBase`) și generarea datelor de test (`HrSampleDataFactoryBase`)
+4. **Stratul de Infrastructură (`org.hr.infrastructure`)**: Oferă suportul tehnic pentru persistența datelor (repository-uri Spring Data JPA și repository-ul JPA complet, bonus), crearea instanțelor prin șablonul Factory (`*EntityFactoryBase`) și generarea datelor de test (`HrSampleDataFactoryBase`)
 
 ## Module Funcționale (Sub-domenii)
 
 ### 1. Organizație și Structură (`domain.organization`)
-Gestionează structura internă a companiei și identitatea utilizatorilor
+Gestionează structura internă a companiei, identitatea utilizatorilor și vizualizarea profilului angajaților
 * **Entități și Modele**: `Department`, `JobPosition`, `Employee`, `UserAccount`, `Role` și proiecția `EmployeeProfileView`
 * **Fluxuri și Operațiuni**: Administrarea ierarhiei organizaționale, validarea datelor angajaților și calculul indicatorilor specifici prin `OrganizationWorkflowServiceImpl`, `EmployeeComputingServiceImpl` și `EmployeeValidatingServiceImpl`
 
@@ -24,41 +24,35 @@ Acoperă întregul proces de atragere și angajare a candidaților:
 * **Stări și Recomandări**: `RequestStatus`, `OpeningStatus`, `ApplicationStatus`, `InterviewStatus`, `OfferStatus`, `Recommendation`
 * **Fluxuri și Operațiuni**: De la deschiderea unei cereri de recrutare până la programarea interviurilor, calculul scorurilor de aplicare și emiterea ofertei finale prin `RecruitmentWorkflowServiceImpl`
 
-### 3. Gestiunea Concediilor (`domain.leave`)
-Administrează absențele și soldurile de zile libere ale angajaților:
-* **Entități și Modele**: `LeaveRequest`, `LeaveBalance`, `LeaveType`, `LeaveStatus` și proiecția `LeaveBalanceView`
-* **Specific Național**: Include clasa `RomanianLegalHolidayCalendar` (`IHolidayCalendar`), care exclude automat zilele de sărbătoare legală din România și weekendurile la calcularea zilelor lucrătoare de concediu
-* **Fluxuri și Operațiuni**: Înregistrarea cererilor, verificarea suprapunerilor sau a soldului disponibil (`LeaveValidatingServiceImpl`) și actualizarea balanței (`LeaveComputingServiceImpl`, `LeaveWorkflowServiceImpl`)
-
-### 4. Formare Profesională și Competențe (`domain.training`)
+### 3. Formare Profesională și Competențe (`domain.training`)
 Urmărește dezvoltarea abilităților tehnice și profesionale:
-* **Entități și Modele**: `Competency`, `EmployeeCompetency`, `ProficiencyLevel`, `TrainingNeed`, `Course`, `TrainingSession`, `Enrollment` și `TrainingSessionView`
+* **Entități și Modele**: `Competency`, `EmployeeCompetency`, `ProficiencyLevel`, `TrainingNeed`, `Course`, `TrainingSession` (cu subclasa `OnlineTrainingSession`), `Enrollment`, obiectul valoare `CertificateNumber` și `TrainingSessionView`
 * **Fluxuri și Operațiuni**: Identificarea nevoilor de training, organizarea sesiunilor de curs, înscrierea angajaților și actualizarea nivelului de competență prin `TrainingWorkflowServiceImpl`
 
-### 5. Dezvoltare și Performanță (`domain.development`)
-Permite stabilirea și urmărirea obiectivelor individuale pe termen mediu și lung:
-* **Entități și Modele**: `DevelopmentPlan`, `Objective`, `PlanStatus`, `ObjectiveStatus` și `DevelopmentPlanView`
-* **Fluxuri și Operațiuni**: Crearea planurilor de dezvoltare, evaluarea progresului pe obiective și validarea stărilor prin `DevelopmentWorkflowServiceImpl`
-
-### 6. Relații de Muncă și Cazuistică HR (`domain.relations`)
-Gestionează sesizările, investigațiile interne și cazurile disciplinare sau administrative:
-* **Entități și Modele**: `EmployeeCase`, `CaseAction`, `CaseType`, `CaseStatus` și obiectul valoare `CaseNumber`
-* **Fluxuri și Operațiuni**: Deschiderea tichetelor/cazurilor HR, adăugarea acțiunilor rezolutive și închiderea cazurilor prin `EmployeeCaseWorkflowServiceImpl`
-
-### 7. Componente Comune, Audit și Notificări (`domain.common`, `domain.notification`)
-* **Elemente de Bază**: `BaseEntity` (entitate rădăcină), `DateRange`, `ContactInfo`, `HrAuditView`
+### 4. Componente Comune, Audit și Notificări (`domain.common`, `domain.notification`)
+* **Elemente de Bază**: `BaseEntity` (`@MappedSuperclass` cu id, versiune și audit), `AuditEntityListener`, `DateRange`, `ContactInfo`, `HrAuditView`
 * **Gestiunea Excepțiilor**: `BusinessValidationException`, `EntityNotFoundException`, `AccessDeniedBusinessException`, `ConcurrentUpdateException`
 * **Servicii Transversale**:
     * `AccessControlServiceImpl`: Verificarea permisiunilor și rolurilor
     * `HrAuditingServiceImpl`: Jurnalizarea operațiunilor critice din sistem
     * `NotificationServiceImpl`: Trimiterea și gestionarea notificărilor interne (`Notification`, `NotificationType`) către utilizatori
 
+## Persistența (Sprint 3)
+
+* **Entități JPA**: toate clasele de domeniu extind `BaseEntity` (`@MappedSuperclass`: `id` IDENTITY, `@Version` pentru blocare optimistă, `createdAt`/`updatedAt`). Value Objects: `@Embeddable` (`ContactInfo`, `DateRange`), `@Enumerated(STRING)` pentru stări și roluri, `@Convert` pentru `CertificateNumber` (`CertificateNumberConverter`).
+* **Moștenire**: `TrainingSession` (`@Inheritance(SINGLE_TABLE)`, discriminator `delivery_mode` = `ONSITE`) are subclasa `OnlineTrainingSession` (`ONLINE`, cu `platform` și `meetingUrl`).
+* **Agregate**: `TrainingSession` -> `Enrollment` și `Interview` -> `InterviewFeedback` (`@OneToMany(mappedBy, cascade = ALL, orphanRemoval = true, fetch = LAZY)`).
+* **Repository-uri Spring Data**: `IEntityRepository<T> extends JpaRepository<T, Long>`; interfețele concrete adaugă `findByXxx` și `@Query` (ex. `searchActiveByName`, `findWithParticipant`, `findOnlineByStatus`). `EntityRepositoryJpaBase` este clasa de bază configurată în `AppScanConfig`.
+* **(Bonus) Repository JPA complet**: `IRepository` (CRUD) -> `EntityRepositoryJPA` (cu `@Autowired EntityManager`) -> `EmployeeRepositoryJPA` / `IEmployeeJpaRepository` (vizualizarea angajaților cu `join fetch`).
+* **Reguli de audit**: `AuditEntityListener` (`@PrePersist`, `@PreUpdate`, `@PreRemove`).
+* **Baza de date**: H2 in-memory, schema generată din entități (`application.properties`). Un exemplu de configurare PostgreSQL se află în `docs/persistence.postgres.example.xml`.
+
 ## Structura Directorului
 
 ```text
 multistrat/
 ├── pom.xml                                 # Configurația Maven și dependențele proiectului
-├── build/diagrams/                         # Diagrame de arhitectură și clase în format Mermaid (.mermaid)
+├── docs/                                   # Exemplu de configurare PostgreSQL
 └── src/
     ├── main/
     │   ├── java/org/hr/
@@ -67,7 +61,7 @@ multistrat/
     │   │   ├── domain/                     # Entități, Value Objects, Enums, Views, Exceptions
     │   │   ├── services/                   # Servicii de calcul, validare, audit, securitate
     │   │   ├── application/                # Servicii de workflow (orchestrare use-cases)
-    │   │   └── infrastructure/             # Repozitorii in-memory și Factories pentru entități
+    │   │   └── infrastructure/             # Repository-uri JPA și Factories pentru entități
     │   └── resources/
     │       └── application.properties      # Proprietăți de configurare ale aplicației
     └── test/
@@ -76,8 +70,8 @@ multistrat/
 
 ## Șabloane de Proiectare (Design Patterns) Utilizate
 
-* **Repository Pattern**: Abstractizează accesul la date prin interfețe dedicate (`IEntityRepository`, `IEmployeeEntityRepository` etc.) și implementări generice în memorie (`InMemoryEntityRepositoryBase`)
-* **Factory Pattern**: Centralizează logica de instanțiere și inițializare validă a agregatelor complexe (`EmployeeEntityFactoryBase`, `RecruitmentEntityFactoryBase`, `LeaveEntityFactoryBase`, `TrainingEntityFactoryBase`, `DevelopmentPlanEntityFactoryBase`, `EmployeeCaseEntityFactoryBase`)
+* **Repository Pattern**: Abstractizează accesul la date prin interfețe dedicate (`IEntityRepository`, `IEmployeeEntityRepository` etc.) și implementări generice în memorie (`EntityRepositoryJpaBase`)
+* **Factory Pattern**: Centralizează logica de instanțiere și inițializare validă a agregatelor complexe (`EmployeeEntityFactoryBase`, `RecruitmentEntityFactoryBase`, `TrainingEntityFactoryBase`)
 * **Separation of Concerns (SoC) în Servicii**: Logica de domeniu este împărțită între:
     * *Computing Services* (calculează indicatori, zile libere, scoruri, procente de îndeplinire fără a modifica starea externă)
     * *Validating Services* (aplică reguli de validare complexe și aruncă `BusinessValidationException`)
@@ -87,13 +81,12 @@ multistrat/
 
 Proiectul dispune de o suită de teste structurată progresiv (în `src/test/java/org/hr`), susținută de clasa utilitară `HrTestSupport`:
 
-1. **`Test1_ComputingDomainServices`**: Testează calculele matematice și de business (zile de concediu conform calendarului românesc, scoruri de recrutare, statistici training/dezvoltare)
-2. **`Test2_ValidatingDomainServices`**: Verifică regulile de validare și declanșarea corectă a excepțiilor de business
-3. **`Test3_RecruitmentWorkflowService`**: Testează cap-coadă fluxul de recrutare (cerere -> post vacant -> aplicare -> interviu -> ofertă)
-4. **`Test4_LeaveWorkflowService`**: Testează fluxul de solicitare, aprobare/respingere și recalculare a soldului de concediu
-5. **`Test5_TrainingWorkflowService`**: Testează planificarea sesiunilor de curs, înrolarea și dobândirea competențelor
-6. **`Test6_DevelopmentAndCaseWorkflowServices`**: Testează fluxurile pentru planurile de dezvoltare individuală și gestionarea cazurilor HR
-7. **`Test7_AuditNotificationsAndRepositories`**: Testează infrastructura de persistență, concurența, serviciul de notificări și jurnalul de audit
+1. **`Test1_ComputingDomainServices`**: Locuri disponibile la training, vechime, expirarea ofertelor, obiectul valoare `CertificateNumber`
+2. **`Test2_ValidatingDomainServices`**: Reguli de validare (angajați, interviuri/feedback, înscrieri la training) și excepții de business
+3. **`Test3_RecruitmentWorkflowService`**: Fluxul de recrutare cap-coadă (cerere -> anunț -> aplicare -> interviu -> ofertă -> angajare)
+4. **`Test5_TrainingWorkflowService`**: Planificarea sesiunilor, înscrierea, rezultatele și certificarea
+5. **`Test7_AuditNotificationsAndRepositories`**: Audit, notificări (termene de ofertă), blocare optimistă, arhivarea logică a angajaților
+6. **`Test8_JpaRepositories`**: Mapări JPA (`@Embeddable`, `@Enumerated`, `@Convert`), agregate (cascade, orphanRemoval), moștenire, interogări derivate și `@Query`, repository-ul JPA complet (bonus)
 
 ## Cerințe și Rulare
 
@@ -113,9 +106,9 @@ Pentru rularea întregii suite de teste:
 mvn test
 ```
 
-Pentru rularea unei singure clase de test (ex. fluxul de concedii):
+Pentru rularea unei singure clase de test (ex. persistența JPA):
 ```bash
-mvn test -Dtest=Test4_LeaveWorkflowService
+mvn test -Dtest=Test8_JpaRepositories
 ```
 
 Pentru împachetarea aplicației:
